@@ -1,0 +1,21 @@
+# Unpublished university report and local address map
+/Dokumentation_Steuer_PI_Debugger*.pdf
+/I2CAddresses.py
+
+# Local Python environments and generated files
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
