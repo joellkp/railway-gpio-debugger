@@ -3,7 +3,7 @@
 # MCP23017, BANK=0 (Microchip DS20001952D, Table 3-1).
 IODIRA, IODIRB = 0x00, 0x01
 GPIOA, GPIOB = 0x12, 0x13
-# TCA9548A with address pins low (TI TCA9548A data sheet, Device Address).
+# I2C multiplexer address (PCA9548A).
 MUX = 0x70
 
 
