@@ -3,7 +3,7 @@
        Date:   2025-03-11
 
        The graphic user interface of the debugging software. For more
-       information, head over to Debugger.py
+       information, head over to debugger.py
 """
 
 import math

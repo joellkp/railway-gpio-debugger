@@ -17,7 +17,7 @@ import os
 import warnings
 from pathlib import Path
 
-import DebuggerGUI as dgui
+import debugger_gui as dgui
 import simulated_bus as i2c
 
 DEMO_DIRECTORY = Path(__file__).resolve().parent / "examples"
