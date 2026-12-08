@@ -18,75 +18,74 @@ import simulated_bus as i2c
 DEMO_DIRECTORY = Path(__file__).resolve().parent / "examples"
 TURNOUT_PULSE_MS = 500
 
-bus = i2c.SimulatedBus()          # All register writes stay in memory
-allocation_map = {}               # Allocated entries of textfiles
-state_map = {}                    # State map of current saved states
-initialized_set = set()           # Set of all found mux-reg combinations
-current_port_values = {}          # Saved current GPIO bus values
-pending_timers = {}               # Tk callback ID for each active turnout pulse
+bus = i2c.SimulatedBus()
+allocation_map = {}
+state_map = {}
+initialized_set = set()
+current_port_values = {}
+pending_timers = {}  # Tk callback ID for each active turnout pulse
+
+
+def _output_keys(entry):
+    """Identify physical outputs by mux channel, expander, port and pin mask."""
+    return [
+        (entry['mux'], entry['reg'], entry['gpio'], entry[field])
+        for field in ('pin', 'left', 'right')
+        if field in entry
+    ]
+
+
+def _parse_allocation(fields):
+    name, *values = fields
+    if name.startswith(('W', 'K')):
+        pin_fields = ('left', 'right')
+    elif name.startswith('B'):
+        pin_fields = ('pin',)
+    else:
+        raise ValueError("name must start with B, W or K")
+
+    field_names = ('mux', 'reg', 'gpio', *pin_fields)
+    if len(values) != len(field_names):
+        raise ValueError("unexpected number of fields")
+    entry = {key: int(value, 16) for key, value in zip(field_names, values)}
+
+    for field in ('mux', *pin_fields):
+        mask = entry[field]
+        if not (0 < mask < 256 and mask.bit_count() == 1):
+            raise ValueError("expected a single-bit channel or pin mask")
+    if not (0x20 <= entry['reg'] <= 0x27 and entry['gpio'] in (i2c.GPIOA, i2c.GPIOB)):
+        raise ValueError("invalid expander or GPIO address")
+    return entry
 
 
 def read_and_allocate(directory=DEMO_DIRECTORY):
-    """
-    Load allocation*.txt tables in filename order, skipping invalid rows.
+    """Load allocation*.txt tables in filename order, skipping invalid rows."""
+    owners = {key: name for name, entry in allocation_map.items() for key in _output_keys(entry)}
+    for filename in sorted(os.listdir(directory)):
+        if not (filename.startswith("allocation") and filename.endswith(".txt")):
+            continue
+        with open(Path(directory) / filename, encoding="utf-8-sig") as table:
+            for line_number, line in enumerate(table, 1):
+                fields = line.partition("#")[0].split()
+                if not fields:
+                    continue
 
-    Switches (W) and cross-switches (K) have two pin masks.
-    Blocks (B) have one.
+                name = fields[0]
+                try:
+                    entry = _parse_allocation(fields)
+                    outputs = _output_keys(entry)
+                    if name in allocation_map or len(set(outputs)) != len(outputs):
+                        raise ValueError("duplicate name or pin")
+                    for output in outputs:
+                        if output in owners:
+                            raise ValueError(f"pin already assigned to {owners[output]}")
+                except ValueError as exc:
+                    warnings.warn(f"{filename}:{line_number}: skipping {name}: {exc}", stacklevel=2)
+                    continue
 
-        W02 0x04 0x25 0x12 0x04 0x08  # Name Mux Address GPIO Left Right
-        B04 0x04 0x23 0x12 0x01       # Name Mux Address GPIO Pin
-    """
-    used_pins = {}
-    for existing_name, entry in allocation_map.items():
-        for field in ('pin', 'left', 'right'):
-            if field in entry:
-                used_pins[entry['mux'], entry['reg'], entry['gpio'], entry[field]] = existing_name
-    for file in sorted(os.listdir(directory)):
-        if file.endswith(".txt") and file.startswith("allocation"):
-            with open(Path(directory) / file, encoding="utf-8-sig") as table:
-                for number, line in enumerate(table, 1):
-                    fields = line.partition("#")[0].split()
-                    if not fields:
-                        continue
-
-                    name = fields[0]
-
-                    try:
-                        if name.startswith(('W', 'K')):
-                            pin_fields = ('left', 'right')
-                        elif name.startswith('B'):
-                            pin_fields = ('pin',)
-                        else:
-                            raise ValueError("name must start with B, W or K")
-                        field_names = ('mux', 'reg', 'gpio', *pin_fields)
-                        entry = {
-                            key: int(fields[index], 16)
-                            for index, key in enumerate(field_names, start=1)
-                        }
-                        if len(fields) != 1 + len(field_names):
-                            raise ValueError("unexpected number of fields")
-                        pins = [entry[key] for key in pin_fields]
-                        for mask in [entry['mux'], *pins]:
-                            if not (0 < mask < 256 and mask.bit_count() == 1):
-                                raise ValueError("expected a single-bit channel or pin mask")
-                        if not (
-                            0x20 <= entry['reg'] <= 0x27
-                            and entry['gpio'] in (i2c.GPIOA, i2c.GPIOB)
-                        ):
-                            raise ValueError("invalid expander or GPIO address")
-                        if name in allocation_map or len(set(pins)) != len(pins):
-                            raise ValueError("duplicate name or pin")
-                        keys = [(entry['mux'], entry['reg'], entry['gpio'], pin) for pin in pins]
-                        for key in keys:
-                            if key in used_pins:
-                                raise ValueError(f"pin already assigned to {used_pins[key]}")
-                        used_pins.update(dict.fromkeys(keys, name))
-                    except (ValueError, IndexError) as exc:
-                        warnings.warn(f"{file}:{number}: skipping {name}: {exc}", stacklevel=2)
-                        continue
-
-                    allocation_map[name] = entry
-                    state_map[name] = 'off'
+                owners.update(dict.fromkeys(outputs, name))
+                allocation_map[name] = entry
+                state_map[name] = 'off'
 
 
 def reset():

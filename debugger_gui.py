@@ -9,16 +9,16 @@
 import ttkbootstrap as ttk
 from ttkbootstrap.style import Style
 
-# Entry Categories
-CATEGORIES = {'B': "BLOCKS",              # Block category
-               'W': "SWITCHES",           # Switch category
-               'K': "CROSS SWITCHES"}     # Cross-Switch category
+CATEGORIES = {
+    'B': "BLOCKS",
+    'W': "SWITCHES",
+    'K': "CROSS SWITCHES",
+}
 
-# GUI constants
-THEME = "flatly"                          # theme from TTKBootstrap
-WINDOW_TITLE = "Debugger Tool"            # Window title
-WINDOW_SIZE = "900x500"                   # Window size
-MIN_WINDOW_SIZE = (700, 400)              # Minimum window size
+THEME = "flatly"
+WINDOW_TITLE = "Debugger Tool"
+WINDOW_SIZE = "900x500"
+MIN_WINDOW_SIZE = (700, 400)
 BUTTONS_PER_ROW = 6
 
 root = None
@@ -29,7 +29,6 @@ buttons = {}
 def create_tab(category, allocation_map, set_bit):
     """Create the tab and wire its buttons to the given callback."""
 
-    # Create frame with title and labels
     frame = ttk.Frame(notebook, padding=20)
     notebook.add(frame, text=CATEGORIES[category])
     frame.pack_propagate(False)
@@ -87,20 +86,15 @@ def on_exit(reset):
 def initialize(allocation_map, set_bit, reset):
     """Set up the window, styles and category tabs."""
     global root, notebook
-    # GUI style
     style = Style(theme=THEME)
-    # On-Button style configuration
     style.configure(
         "On.TButton", font=("Arial", 12, "bold"), foreground="#FFFFFF", background="#27AE60"
     )
-    # Off-Button style configuration
     style.configure(
         "Off.TButton", font=("Arial", 12, "bold"), foreground="#FFFFFF", background="#E74C3C"
     )
-    # GUI Frame configuration
     style.configure("TFrame", background="#F2F4F4")
 
-    # Window style configuration
     root = style.master
     root.title(f"{WINDOW_TITLE} (simulation)")
     root.geometry(WINDOW_SIZE)
